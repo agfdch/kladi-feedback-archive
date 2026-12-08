@@ -2394,6 +2394,12 @@ out.push({ name: c.name, time: c.time || '', kind: c.kind, memo: c.note, change:
 // 정규 수업이 없는 날에 잡힌 결석 기록도 보이게
 changes.filter(c => c.kind === '결석' && !out.some(o => o.absent && o.absent.id === c.id))
 .forEach(c => out.push({ name: c.name, time: c.time || '', kind: '정규', absent: c }));
+// 수업하는 날 다른 시간에 직보가 잡혀 있으면 그날 정규 수업은 직보 시간으로 옮겨 간 것이라 시간표에서 뺀다
+const jikboNames = new Set(out.filter(o => o.kind === '직전보강').map(o => o.name));
+for(let i = out.length - 1; i >= 0; i--){
+const o = out[i];
+if(o.kind === '정규' && jikboNames.has(o.name) && !o.absent && !o.tag) out.splice(i, 1);
+}
 }else{
 Object.entries(students).forEach(([name, s]) => {
 s.slots.forEach(x => { if(x.day === dow && slotActive(x, dateStr)) out.push({ name, time: x.time, kind: '정규' }); });
