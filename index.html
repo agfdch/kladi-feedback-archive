@@ -345,6 +345,8 @@ body.view-only .cal-add-btn, body.view-only #exam-manage-open, body.view-only .e
 body.view-only [data-pend], body.view-only [data-rsv-cancel], body.view-only .tt-add{display:none !important;}
 .share-link{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .share-link input{flex:1;min-width:220px;font:inherit;font-size:13px;color:var(--ink);background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px 12px;}
+.hm-pick{display:flex;gap:6px;}
+.hm-pick select{flex:1;min-width:0;}
 .tt-userbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted);}
 .tt-actions{display:flex;flex-direction:column;gap:8px;}
 .tt-actions button{width:100%;}
@@ -1093,7 +1095,7 @@ overlay.innerHTML = `
 </div>
 <div class="field">
 <label>시간 (선택)</label>
-<input type="time" id="bc-time" value="${candidate.time || ''}">
+${hmPickHtml('bc-time', candidate.time || '', true)}
 </div>
 </div>
 <div class="modal-actions">
@@ -1107,7 +1109,7 @@ document.getElementById('bc-confirm').onclick = () => {
 const name = document.getElementById('bc-name').value.trim();
 const type = document.getElementById('bc-type').value;
 const date = document.getElementById('bc-date').value;
-const time = document.getElementById('bc-time').value;
+const time = hmVal('bc-time');
 if(!name || !date){ overlay.remove(); return; }
 if(cloudOn()){
 overlay.remove();
@@ -1363,7 +1365,7 @@ slot.innerHTML = `
 </div>
 <div class="field">
 <label>시간 (선택)</label>
-<input type="time" id="bg-f-time" value="${isEdit&&existing.time?existing.time:''}">
+${hmPickHtml('bg-f-time', isEdit && existing.time ? existing.time : '', true)}
 </div>
 </div>
 <div class="field">
@@ -1381,7 +1383,7 @@ document.getElementById('bg-f-save').onclick = () => {
 const name = document.getElementById('bg-f-name').value.trim();
 const type = document.getElementById('bg-f-type').value;
 const date = document.getElementById('bg-f-date').value;
-const time = document.getElementById('bg-f-time').value;
+const time = hmVal('bg-f-time');
 const memo = document.getElementById('bg-f-memo').value.trim();
 if(!name || !date) return;
 const data = loadObj(BOGANG_KEY);
@@ -2098,6 +2100,25 @@ const getTimetable = () => cloudOn()
 ? { students: cloudData.students, extras: [], source: '공유 시간표', updatedAt: '' }
 : loadObj(TIMETABLE_KEY);
 const ttStudents = () => getTimetable().students || {};
+// 시간 고르기: 시·분을 따로 고르는 선택 상자 두 개 (input type=time은 분이 00↔59로 돌아가서 불편)
+function hmPickHtml(id, value, optional, extraStyle){
+const [h, m] = (value || '').split(':');
+const hours = [];
+for(let x = 9; x <= 22; x++) hours.push(x);
+const hLabel = (x) => x < 12 ? `오전 ${x}시` : x === 12 ? '12시' : `${x - 12}시`;
+const mins = []; for(let x = 0; x < 60; x += 5) mins.push(String(x).padStart(2, '0'));
+const mm = mins.includes(m) ? m : (m ? m : '00');
+return `<span class="hm-pick" id="${id}"${extraStyle ? ` style="${extraStyle}"` : ''}>
+<select data-hm="h">${optional ? `<option value="" ${h ? '' : 'selected'}>시간 없음</option>` : ''}${hours.map(x => { const v = String(x).padStart(2, '0'); return `<option value="${v}" ${v === h ? 'selected' : ''}>${hLabel(x)}</option>`; }).join('')}</select>
+<select data-hm="m">${(mins.includes(mm) ? mins : [...mins, mm].sort()).map(v => `<option value="${v}" ${v === mm ? 'selected' : ''}>${v}분</option>`).join('')}</select>
+</span>`;
+}
+function hmVal(id, root){
+const el = (root || document).querySelector('#' + id);
+if(!el) return '';
+const h = el.querySelector('[data-hm=h]').value, m = el.querySelector('[data-hm=m]').value;
+return h ? `${h}:${m}` : '';
+}
 const fmtT = (t) => {
 if(!t) return '';
 let [h, m] = t.split(':').map(Number);
@@ -2740,7 +2761,7 @@ ${studentDatalist()}
 <div class="form-row" id="tc-dt-row">
 <div class="field"><label>날짜</label><input type="date" id="tc-date" value="${esc(p.date || localToday())}"></div>
 <div class="field"><label>시간</label><select id="tc-time">${timeOptions(p.time || '16:00')}<option value="__custom">직접 입력</option></select>
-<input type="time" id="tc-time-custom" style="display:none;margin-top:6px;width:100%;"></div>
+${hmPickHtml('tc-time-custom', p.time || '16:00', false, 'display:none;margin-top:6px;')}</div>
 </div>
 <div class="modal-hint" id="tc-jikbo-hint" style="display:none;"></div>
 <div class="field" id="tc-absent-wrap" style="${MISS_OF[p.kind || '관리보강'] && !p.absentDate ? '' : 'display:none;'}"><label id="tc-absent-label">빠진 수업 날짜 (선택, 넣으면 그날은 결석으로 표시)</label><input type="date" id="tc-absent" style="width:100%;"></div>
@@ -2787,7 +2808,7 @@ ov.querySelector('#tc-save').onclick = async () => {
 const name = ov.querySelector('#tc-name').value.trim();
 const kind = kindSel.value;
 const date = ov.querySelector('#tc-date').value;
-const time = timeSel.value === '__custom' ? ov.querySelector('#tc-time-custom').value : timeSel.value;
+const time = timeSel.value === '__custom' ? hmVal('tc-time-custom', ov) : timeSel.value;
 const note = ov.querySelector('#tc-note').value.trim();
 const absentDate = p.absentDate || (MISS_OF[kind] ? ov.querySelector('#tc-absent').value : '');
 const missKind = MISS_OF[kind] || MISS_OF[p.kind] || '결석';
@@ -2843,7 +2864,7 @@ ${studentDatalist()}
 <div class="form-row">
 <div class="field"><label>날짜</label><input type="date" id="te-date" value="${esc(c.date)}"></div>
 <div class="field"><label>시간</label><select id="te-time">${timeOptions(custom ? '' : (c.time || '16:00'))}<option value="__custom" ${custom ? 'selected' : ''}>직접 입력</option></select>
-<input type="time" id="te-time-custom" value="${esc(custom ? c.time : '')}" style="${custom ? '' : 'display:none;'}margin-top:6px;width:100%;"></div>
+${hmPickHtml('te-time-custom', c.time || '16:00', false, `${custom ? '' : 'display:none;'}margin-top:6px;`)}</div>
 </div>
 <div class="field"><label>메모</label><input type="text" id="te-note" value="${esc(c.note || '')}" style="width:100%;"></div>
 <div class="modal-actions"><button class="ghost" id="te-delete" style="margin-right:auto;color:var(--sun);">취소(삭제)</button><button id="te-cancel">닫기</button><button class="primary" id="te-save">저장</button></div>`,
@@ -2860,7 +2881,7 @@ ov.querySelector('#te-save').onclick = async () => {
 const name = ov.querySelector('#te-name').value.trim();
 const kind = ov.querySelector('#te-kind').value;
 const date = ov.querySelector('#te-date').value;
-const time = timeSel.value === '__custom' ? ov.querySelector('#te-time-custom').value : timeSel.value;
+const time = timeSel.value === '__custom' ? hmVal('te-time-custom', ov) : timeSel.value;
 const note = ov.querySelector('#te-note').value.trim();
 if((!name && kind !== '예약') || !date){ alert('학생과 날짜를 입력해 주세요.'); return; }
 const diffs = [];
