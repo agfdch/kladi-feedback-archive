@@ -345,6 +345,11 @@ body.view-only .cal-add-btn, body.view-only #exam-manage-open, body.view-only .e
 body.view-only [data-pend], body.view-only [data-rsv-cancel], body.view-only .tt-add{display:none !important;}
 .share-link{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .share-link input{flex:1;min-width:220px;font:inherit;font-size:13px;color:var(--ink);background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px 12px;}
+.tt-newbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--accent-soft,#FBE3EC);border:1.5px solid var(--accent);border-radius:14px;padding:12px 16px;margin-bottom:14px;}
+.tt-newbar button.primary{font-size:15px;font-weight:700;padding:10px 20px;border-radius:12px;}
+.tt-newbar .bogang-meta{flex:1;min-width:200px;}
+.ns-slot{display:flex;gap:6px;align-items:center;margin-bottom:6px;}
+.ns-slot select{flex:1;min-width:0;}
 .hm-pick{display:flex;gap:6px;}
 .hm-pick select{flex:1;min-width:0;}
 .tt-userbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted);}
@@ -2596,7 +2601,11 @@ const logs = ttShowOldLogs ? allLogs : allLogs.filter(l => (l.at || '') >= weekA
 const oldCount = allLogs.length - allLogs.filter(l => (l.at || '') >= weekAgo).length;
 const fmtAt = (iso) => { const d = new Date(iso); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
 
-body.innerHTML = userBar + `
+body.innerHTML = userBar + (editable ? `
+<div class="tt-newbar">
+<button class="primary" id="tt-new-student">＋ 신규 학생 등록</button>
+<span class="bogang-meta">새로 등원하는 학생의 이름·학교·수업 요일을 넣으면 시간표에 바로 들어가고, 첫 수업 날에 <span class="type-chip k-first tt-tag">첫수업</span>으로 표시돼요.</span>
+</div>` : '') + `
 <div class="form-card st-section">
 <div class="cal-head">
 <div class="cal-nav"><button id="tt-prev">‹</button></div>
@@ -2636,6 +2645,98 @@ const lo = document.getElementById('log-old');
 if(lo) lo.onclick = () => { ttShowOldLogs = !ttShowOldLogs; renderTimetable(); };
 }
 if(editable){ bindWaitlist(); if(cloudRole === 'teacher'){ bindStaffCard(); bindShareCard(); } }
+const nsb = document.getElementById('tt-new-student');
+if(nsb) nsb.onclick = () => openNewStudent();
+}
+
+// ---------- 신규 학생 등록 ----------
+// 이름·학교학년·수업 요일/시간·첫 수업일 → 정규 시간표에 추가(첫 수업일부터) + 첫 수업 날 '첫수업' 표시
+function openNewStudent(){
+const students = ttStudents();
+const today = localToday();
+const slotRow = (day, time) => `<div class="ns-slot"><select data-ns-day>${dayOptions(day)}</select><select data-ns-time>${timeOptions(time)}</select><button class="ghost" data-ns-del title="빼기">✕</button></div>`;
+openTtModal(`
+<div class="modal-title">신규 학생 등록</div>
+<div class="modal-hint">입력한 수업 요일·시간이 첫 수업일부터 매주 시간표에 들어가요.</div>
+${studentDatalist()}
+<div class="form-row">
+<div class="field"><label>이름</label><input type="text" id="ns-name" list="tt-student-list" placeholder="학생 이름"></div>
+<div class="field"><label>학교·학년</label><input type="text" id="ns-label" placeholder="예: 원명초6, 서일중1"></div>
+</div>
+<div class="modal-hint" id="ns-wait-hint" style="display:none;"></div>
+<div class="field"><label>수업 요일·시간</label><div id="ns-slots">${slotRow(1, '16:00')}</div>
+<button class="ghost" id="ns-add-slot" style="margin-top:2px;">＋ 요일 추가</button></div>
+<div class="field"><label>첫 수업일</label><input type="date" id="ns-from" value="${today}"></div>
+<div class="modal-hint" id="ns-first"></div>
+<div class="field"><label>메모 (선택)</label><input type="text" id="ns-note" placeholder="예: 진단평가 후 중1-2 개념원리부터" style="width:100%;"></div>
+<div class="modal-actions"><button id="ns-cancel">취소</button><button class="primary" id="ns-save">등록</button></div>`,
+(ov, close) => {
+const $ = (q) => ov.querySelector(q);
+const readSlots = () => [...ov.querySelectorAll('.ns-slot')].map(r => ({ day: +r.querySelector('[data-ns-day]').value, time: r.querySelector('[data-ns-time]').value }));
+// 첫 수업일 이후 처음 돌아오는 수업 날
+const firstClass = () => {
+const from = $('#ns-from').value, slots = readSlots();
+if(!from || !slots.length) return null;
+for(let i = 0; i < 14; i++){
+const d = fmtDate(new Date(new Date(from + 'T00:00:00').getTime() + i * 86400000));
+const dow = new Date(d + 'T00:00:00').getDay();
+const hit = slots.filter(x => x.day === dow).map(x => x.time).sort()[0];
+if(hit) return { date: d, time: hit };
+}
+return null;
+};
+const refresh = () => {
+const f = firstClass();
+$('#ns-first').innerHTML = f ? `첫 수업: <b>${mdLabel(f.date)} ${fmtT(f.time)}</b> (이날 시간표에 <span class="type-chip k-first tt-tag">첫수업</span>으로 표시)` : '';
+ov.querySelectorAll('[data-ns-del]').forEach(b => { b.style.visibility = ov.querySelectorAll('.ns-slot').length > 1 ? '' : 'hidden'; });
+const name = $('#ns-name').value.trim(), cur = students[name];
+const hint = $('#ns-wait-hint');
+if(cur && (cur.slots || []).length){ hint.style.display = ''; hint.innerHTML = `<b style="color:var(--sun);">이미 시간표에 있는 학생이에요.</b> 수업을 바꾸려면 시간표에서 이름을 눌러 "정규 시간표 수정"을 이용해 주세요.`; }
+else if(cur){ hint.style.display = ''; hint.textContent = `대기 명단에 있는 학생이에요 (${cur.wait || '대기'}). 등록하면 대기에서 빠져요.`; if(!$('#ns-label').value && cur.label) $('#ns-label').value = cur.label; }
+else hint.style.display = 'none';
+};
+const bindRows = () => {
+ov.querySelectorAll('[data-ns-del]').forEach(b => b.onclick = () => { b.closest('.ns-slot').remove(); refresh(); });
+ov.querySelectorAll('.ns-slot select').forEach(sel => sel.onchange = refresh);
+};
+$('#ns-add-slot').onclick = () => {
+const last = readSlots().slice(-1)[0] || { day: 1, time: '16:00' };
+$('#ns-slots').insertAdjacentHTML('beforeend', slotRow(Math.min(6, last.day + 2), last.time));
+bindRows(); refresh();
+};
+$('#ns-from').onchange = refresh;
+$('#ns-name').oninput = refresh;
+bindRows(); refresh();
+$('#ns-cancel').onclick = close;
+$('#ns-save').onclick = async () => {
+const name = $('#ns-name').value.trim();
+const label = $('#ns-label').value.trim().replace(/\s+/g, '');
+const slots = readSlots();
+const from = $('#ns-from').value;
+const note = $('#ns-note').value.trim();
+const cur = students[name];
+if(!name){ alert('이름을 입력해 주세요.'); return; }
+if(cur && (cur.slots || []).length){ alert('이미 시간표에 있는 학생이에요. 시간표에서 이름을 눌러 "정규 시간표 수정"을 이용해 주세요.'); return; }
+if(!label){ alert('학교·학년을 입력해 주세요. (예: 원명초6)'); return; }
+if(!from){ alert('첫 수업일을 골라 주세요.'); return; }
+const keys = slots.map(x => x.day + '|' + x.time);
+if(new Set(keys).size !== keys.length){ alert('같은 요일·시간이 두 번 들어가 있어요.'); return; }
+const m = label.match(/^(.+?)(\d)$/);
+const f = firstClass();
+const data = {
+label, school: m ? m[1] : label, grade: m ? +m[2] : null,
+slots: sortSlotList(slots.map(x => from > today ? { ...x, from } : x)),
+wait: '', waitAt: '', joinedAt: from,
+updatedAt: new Date().toISOString(), updatedBy: myName(),
+};
+close();
+const slotText = data.slots.map(x => `${DOW[x.day]} ${fmtT(x.time)}`).join(', ');
+await cloudWrite(async () => {
+await cloud.set('students', name, data);
+if(f) await cloud.add('changes', { date: f.date, time: f.time, name, kind: '첫수업', note, by: myName(), at: new Date().toISOString() });
+}, `신규 학생 등록: ${name} (${label}) ${slotText}${f ? ` · ${mdLabel(f.date)} 첫수업` : ''}${cur ? ' (대기에서 등록)' : ''}`);
+};
+});
 }
 
 // 시간표 위 시험기간 띠: 보강 관리 달력처럼 시작~끝 요일을 한 줄로 잇는다(월~토 6칸)
