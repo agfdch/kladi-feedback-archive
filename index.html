@@ -290,6 +290,9 @@ body.wide .wrap{max-width:1180px;}
 .k-yeyak{background:#FFF0B3 !important;color:#735300 !important;}
 .k-move{background:#E7DBF7 !important;color:#5A3A8E !important;}
 .k-first{background:#D6F0DC !important;color:#2A6A3B !important;}
+.k-special{background:#D3ECE8 !important;color:#1F5E55 !important;}
+.re-period{display:none;margin-top:8px;padding:10px;border:1px dashed var(--border);border-radius:10px;}
+.re-period .form-row{margin-bottom:6px;}
 .k-early{background:#EFE2D3 !important;color:#7A4A22 !important;}
 .k-math{background:#2B2A4C !important;color:#E8C468 !important;}
 .k-exam{background:#2B2A4C !important;color:#FFD9E8 !important;}
@@ -2408,7 +2411,7 @@ Object.entries(students).forEach(([name, s]) => {
 s.slots.forEach(x => {
 if(x.day !== dow || !slotActive(x, dateStr)) return;
 const absent = changes.find(c => c.kind === '결석' && c.name === name && (!c.time || c.time === x.time));
-out.push({ name, time: x.time, kind: '정규', absent: absent || null });
+out.push({ name, time: x.time, kind: '정규', absent: absent || null, special: x.kind === '특강' });
 });
 });
 changes.filter(c => c.kind !== '결석' && c.kind !== '시험출석').forEach(c => {
@@ -2428,7 +2431,7 @@ if(o.kind === '정규' && jikboNames.has(o.name) && !o.absent && !o.tag) out.spl
 }
 }else{
 Object.entries(students).forEach(([name, s]) => {
-s.slots.forEach(x => { if(x.day === dow && slotActive(x, dateStr)) out.push({ name, time: x.time, kind: '정규' }); });
+s.slots.forEach(x => { if(x.day === dow && slotActive(x, dateStr)) out.push({ name, time: x.time, kind: '정규', special: x.kind === '특강' }); });
 });
 const bogang = Object.values(loadObj(BOGANG_KEY)).filter(b => b.date === dateStr);
 bogang.forEach(b => out.push({ name: b.name, time: b.time || '', kind: b.type, memo: b.memo }));
@@ -2587,7 +2590,7 @@ ${byTime[t].sort((a,b) => (a.kind === '정규' ? 0 : 1) - (b.kind === '정규' ?
 const pend = (c) => c && c.makeup === '미정' ? ' · 미정' : '';
 const tag = e.examAbsent ? `<span class="type-chip k-absent tt-tag" title="시험기간 자동 결석">시험결석</span>` : e.absent ? `<span class="type-chip k-absent tt-tag">결석${pend(e.absent)}</span>` : e.tag ? `<span class="type-chip ${kindCls(e.tag)} tt-tag">${esc(kindShort(e.tag))}${e.tag === '조퇴' ? pend(e.change) : ''}</span>` : (e.kind !== '정규' ? `<span class="type-chip ${kindCls(e.kind)} tt-tag" title="${esc(e.memo || '')}">${esc(kindShort(e.kind))}</span>` : '');
 const attrs = editable ? ` data-tt-name="${esc(e.name)}" data-tt-date="${date}" data-tt-time="${esc(e.time)}" data-tt-kind="${esc(e.kind)}" data-tt-change="${esc(e.change ? e.change.id : (e.absent ? e.absent.id : ''))}"${e.examAbsent ? ' data-tt-exam="1"' : ''}${e.examOverride ? ` data-tt-override="${esc(e.examOverride.id)}"` : ''} role="button" tabindex="0"` : '';
-return `<div class="tt-name${e.absent || e.examAbsent ? ' absent' : ''}${editable ? ' editable' : ''}"${attrs}>${e.name && tt.students[e.name] && tt.students[e.name].label ? `<span class="tt-school">${esc(tt.students[e.name].label)}</span>` : ''}<span class="tt-n">${esc(displayName(e))}</span>${tag}${e.examOverride ? '<span class="type-chip k-exam tt-tag" title="시험기간이지만 수업">수업함</span>' : ''}</div>`;
+return `<div class="tt-name${e.absent || e.examAbsent ? ' absent' : ''}${editable ? ' editable' : ''}"${attrs}>${e.name && tt.students[e.name] && tt.students[e.name].label ? `<span class="tt-school">${esc(tt.students[e.name].label)}</span>` : ''}<span class="tt-n">${esc(displayName(e))}</span>${e.special ? '<span class="type-chip k-special tt-tag">특강</span>' : ''}${tag}${e.examOverride ? '<span class="type-chip k-exam tt-tag" title="시험기간이지만 수업">수업함</span>' : ''}</div>`;
 }).join('')}
 `).join('') : '<div class="empty-note" style="padding:8px 0;">수업 없음</div>'}` };
 });
@@ -2617,7 +2620,7 @@ body.innerHTML = userBar + (editable ? `
 <button class="ghost" id="tt-this-week">이번 주</button>
 </div>
 <div class="tt-scroll">${ttGridHtml(cols, today)}</div>
-<div class="tt-legend">${['결석','조퇴','관리보강','직전보강','결석보강','조퇴보강','예약','반이동','첫수업'].map(k => `<span class="type-chip ${kindCls(k)} tt-tag">${kindShort(k)}</span>`).join('')}<span class="type-chip k-absent tt-tag">시험결석</span> 시험기간 자동 결석 <span class="type-chip k-math tt-tag">✎ 수학</span> 수학 시험일</div>
+<div class="tt-legend"><span class="type-chip k-special tt-tag">특강</span>${['결석','조퇴','관리보강','직전보강','결석보강','조퇴보강','예약','반이동','첫수업'].map(k => `<span class="type-chip ${kindCls(k)} tt-tag">${kindShort(k)}</span>`).join('')}<span class="type-chip k-absent tt-tag">시험결석</span> 시험기간 자동 결석 <span class="type-chip k-math tt-tag">✎ 수학</span> 수학 시험일</div>
 </div>
 ${shared ? pendingHtml() + scheduleChangesHtml() : ''}
 ${shared ? `
@@ -3097,12 +3100,12 @@ if(el && canEdit()) openEntryActions(el);
 // ---------- 정규 시간표 수정 (시간표에서 학생 이름을 눌러 연다) ----------
 // 수업 옮기기: '언제부터'가 오늘 이후면 기존 수업은 그 전날까지, 새 수업은 그날부터. 오늘이거나 비우면 바로 바꾼다.
 const dayBefore = (d) => fmtDate(new Date(new Date(d + 'T00:00:00').getTime() - 86400000));
-const slotLabel = (x) => `${DOW[x.day]} ${fmtT(x.time)}${x.from ? ` (${mdLabel(x.from)}부터)` : ''}${x.until ? ` (${mdLabel(x.until)}까지)` : ''}`;
+const slotLabel = (x) => `${x.kind === '특강' ? '특강 ' : ''}${DOW[x.day]} ${fmtT(x.time)}${x.from ? ` (${mdLabel(x.from)}부터)` : ''}${x.until ? ` (${mdLabel(x.until)}까지)` : ''}`;
 const dayOptions = (sel) => [1,2,3,4,5,6].map(d => `<option value="${d}" ${d === sel ? 'selected' : ''}>${DOW[d]}</option>`).join('');
 const dayAfter = (d) => fmtDate(new Date(new Date(d + 'T00:00:00').getTime() + 86400000));
 const slotKey = (x) => `${x.day}|${x.time}`;
 const sortSlotList = (arr) => arr.slice().sort((a,b) => a.day - b.day || a.time.localeCompare(b.time));
-const slotsBrief = (arr) => arr.length ? sortSlotList(arr).map(x => `${DOW[x.day]} ${fmtT(x.time)}`).join(' · ') : '수업 없음';
+const slotsBrief = (arr) => arr.length ? sortSlotList(arr).map(x => `${x.kind === '특강' ? '특강 ' : ''}${DOW[x.day]} ${fmtT(x.time)}`).join(' · ') : '수업 없음';
 const nextMonday = () => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return fmtDate(d); };
 
 // ---------- 시간표 변경 예약 ----------
@@ -3180,8 +3183,16 @@ openTtModal(`
 <div class="modal-hint">${s.label ? esc(s.label) + ' · ' : ''}여기서 바꾼 내용은 매주 시간표에 적용되고 "최근 변경"에 남아요.</div>
 <div class="re-slots">${slots.some(x => !(x.until && x.until < today)) ? slots.map((x, i) => (x.until && x.until < today) ? '' : `
 <div class="re-slot${focus && x.day === focus.day && x.time === focus.time ? ' focus' : ''}">
-<span>${slotLabel(x)}</span>
-<span class="re-slot-btns"><button class="ghost" data-mv="${i}">옮기기</button><button class="ghost" data-rm="${i}">빼기</button></span>
+<span>${x.kind === '특강' ? '<span class="type-chip k-special tt-tag">특강</span> ' : ''}${slotLabel(x).replace(/^특강 /, '')}</span>
+<span class="re-slot-btns"><button class="ghost" data-pd="${i}">기간</button><button class="ghost" data-mv="${i}">옮기기</button><button class="ghost" data-rm="${i}">빼기</button></span>
+</div>
+<div class="re-period" data-pd-box="${i}">
+<div class="form-row">
+<div class="field"><label>시작일 (비우면 처음부터)</label><input type="date" data-pd-from value="${esc(x.from || '')}"></div>
+<div class="field"><label>마감일 (비우면 계속)</label><input type="date" data-pd-until value="${esc(x.until || '')}"></div>
+</div>
+<label class="bogang-meta" style="display:flex;align-items:center;gap:6px;"><input type="checkbox" data-pd-special ${x.kind === '특강' ? 'checked' : ''}> 특강 (시간표에 <span class="type-chip k-special tt-tag">특강</span> 표시)</label>
+<div class="form-actions"><button class="ghost" data-pd-cancel="${i}">취소</button><button class="primary" data-pd-save="${i}">기간 저장</button></div>
 </div>`).join('') : '<div class="empty-note" style="padding:4px 2px;">정규 수업이 없어요.</div>'}</div>
 ${slotReservations(s).length ? `<div class="re-rsv">${slotReservations(s).map(r => `<div class="pending-row"><span><span class="type-chip k-move tt-tag">${mdLabel(r.date)}부터</span> ${esc(reservationText(r))}</span><button class="ghost" data-rsv-cancel="${esc(name)}" data-rsv-date="${r.date}">예약 취소</button></div>`).join('')}</div>` : ''}
 <div class="re-box">
@@ -3211,6 +3222,7 @@ ${slotReservations(s).length ? `<div class="re-rsv">${slotReservations(s).map(r 
 <div class="field"><label>시작일 (선택)</label><input type="date" id="ad-from"></div>
 <div class="field"><label>종료일 (선택)</label><input type="date" id="ad-until"></div>
 </div>
+<label class="bogang-meta" style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="ad-special"> 특강 (방학 특강 등, 시간표에 <span class="type-chip k-special tt-tag">특강</span> 표시)</label>
 <div class="form-actions"><button class="primary" id="ad-save">수업 추가</button></div>
 </div>
 <div class="modal-actions"><button class="ghost" id="re-remove" style="margin-right:auto;color:var(--sun);">시간표에서 빼기(휴원·퇴원)</button><button id="re-close">닫기</button></div>`,
@@ -3248,6 +3260,22 @@ await cancelReservation(b.dataset.rsvCancel, b.dataset.rsvDate);
 setTimeout(() => openRegularEdit(name), 60);
 });
 ov.querySelector('#re-close').onclick = close;
+// 수업 기간(시작일·마감일)과 특강 표시 고치기
+ov.querySelectorAll('[data-pd]').forEach(b => b.onclick = () => {
+const box = ov.querySelector(`[data-pd-box="${b.dataset.pd}"]`);
+box.style.display = box.style.display === 'block' ? 'none' : 'block';
+});
+ov.querySelectorAll('[data-pd-cancel]').forEach(b => b.onclick = () => { ov.querySelector(`[data-pd-box="${b.dataset.pdCancel}"]`).style.display = 'none'; });
+ov.querySelectorAll('[data-pd-save]').forEach(b => b.onclick = async () => {
+const i = +b.dataset.pdSave; const x = slots[i];
+const box = ov.querySelector(`[data-pd-box="${i}"]`);
+const from = box.querySelector('[data-pd-from]').value, until = box.querySelector('[data-pd-until]').value;
+const special = box.querySelector('[data-pd-special]').checked;
+if(from && until && until < from){ alert('마감일이 시작일보다 빨라요.'); return; }
+const y = { day: x.day, time: x.time };
+if(from) y.from = from; if(until) y.until = until; if(special) y.kind = '특강';
+await save({ slots: slots.map((z, j) => j === i ? y : z) }, `${name} 수업 기간 수정: ${slotLabel(x)} → ${slotLabel(y)}`);
+});
 ov.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
 const i = +b.dataset.rm; const x = slots[i];
 if(!confirm(`${name} ${slotLabel(x)} 수업을 정규 시간표에서 뺄까요?`)) return;
@@ -3281,7 +3309,8 @@ const day = +ov.querySelector('#ad-day').value, time = ov.querySelector('#ad-tim
 const from = ov.querySelector('#ad-from').value, until = ov.querySelector('#ad-until').value;
 if(slots.some(y => y.day === day && y.time === time && !y.until)){ alert('이미 있는 수업이에요.'); return; }
 const slot = { day, time }; if(from) slot.from = from; if(until) slot.until = until;
-await save({ slots: sortSlots([...slots, slot]) }, `${name} 정규 수업 추가: ${slotLabel(slot)}`);
+if(ov.querySelector('#ad-special').checked) slot.kind = '특강';
+await save({ slots: sortSlots([...slots, slot]) }, `${name} ${slot.kind === '특강' ? '특강' : '정규 수업'} 추가: ${slotLabel(slot)}`);
 };
 ov.querySelector('#re-remove').onclick = async () => {
 if(!confirm(`${name} 학생을 시간표에서 뺄까요? (지난 결석·보강 기록은 남아요)`)) return;
