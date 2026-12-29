@@ -2395,6 +2395,7 @@ const displayName = (e) => e.name || (e.memo ? `자리 예약 · ${e.memo}` : '�
 
 // ----- 시간표 탭: 한 주 단위로 정규 수업 + 결석·보강을 합쳐서 보여준다 -----
 // 최근 변경 접기 상태 (이 브라우저에 기억)
+let ttRsvOpen = (() => { try{ return localStorage.getItem('kladi_rsv_open') === '1'; }catch(e){ return false; } })();
 let ttLogOpen = (() => { try{ return localStorage.getItem('kladi_log_open') === '1'; }catch(e){ return false; } })();
 let ttShowOldLogs = false;
 let ttWeekStart = (() => { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
@@ -2643,6 +2644,8 @@ if(!loggedIn && !VIEW_TOKEN){ bindLogin(); bindTtImport(); }
 bindUserBar();
 if(shared){
 const lt = document.getElementById('log-toggle');
+const rt = document.getElementById('rsv-toggle');
+if(rt){ rt.onclick = () => { ttRsvOpen = !ttRsvOpen; try{ localStorage.setItem('kladi_rsv_open', ttRsvOpen ? '1' : '0'); }catch(e){} renderTimetable(); }; rt.onkeydown = (e) => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); rt.click(); } }; }
 if(lt) lt.onclick = () => { ttLogOpen = !ttLogOpen; try{ localStorage.setItem('kladi_log_open', ttLogOpen ? '1' : '0'); }catch(e){} renderTimetable(); };
 const lo = document.getElementById('log-old');
 if(lo) lo.onclick = () => { ttShowOldLogs = !ttShowOldLogs; renderTimetable(); };
@@ -3130,14 +3133,18 @@ function scheduleChangesHtml(){
 if(!cloudOn()) return '';
 const list = allReservations();
 if(!list.length) return '';
+// 접어 두면 제목 줄만 보이고, 가장 가까운 날짜만 알려 준다 (펼침 상태는 이 브라우저에 기억)
+const next = list[0];
 return `
 <div class="form-card st-section">
-<div class="st-section-head"><div class="form-title">예약된 시간표 변경 ${list.length}건</div><span class="bogang-meta">그날이 되면 시간표가 저절로 바뀌어요</span></div>
-<div class="pending-list">${list.map(r => `
+<div class="st-section-head log-head" id="rsv-toggle" role="button" tabindex="0">
+<div class="form-title"><span class="date-arrow">${ttRsvOpen ? '▾' : '▸'}</span> 예약된 시간표 변경 <span class="bogang-meta" style="font-weight:500;">${list.length}건${!ttRsvOpen && next ? ` · 가장 가까운 날 ${mdLabel(next.date)}` : ''}</span></div>
+<span class="bogang-meta">그날이 되면 시간표가 저절로 바뀌어요</span></div>
+${ttRsvOpen ? `<div class="pending-list">${list.map(r => `
 <div class="pending-row">
 <span><span class="type-chip k-move tt-tag">${mdLabel(r.date)}부터</span> <b>${esc(r.name)}</b> <span class="bogang-meta">${esc(r.label)}</span> ${esc(reservationText(r))}</span>
 <button class="ghost" data-rsv-cancel="${esc(r.name)}" data-rsv-date="${r.date}">예약 취소</button>
-</div>`).join('')}</div>
+</div>`).join('')}</div>` : ''}
 </div>`;
 }
 async function cancelReservation(name, date){
